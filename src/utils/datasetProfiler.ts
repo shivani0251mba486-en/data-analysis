@@ -54,6 +54,62 @@ function parseDateToken(val: unknown): Date | null {
   if (raw.length < 6 || /^\d+$/.test(raw)) return null;
   // Must contain a date separator like -, /, or month name
   if (!/[-/:]/.test(raw) && !/[a-zA-Z]{3}/.test(raw)) return null;
+
+  // Handle DD/MM/YYYY, MM/DD/YYYY, DD-MM-YYYY, or YYYY/MM/DD explicitly
+  const slashOrDash = raw.match(/^(\d{1,4})[/-](\d{1,2})[/-](\d{1,4})(?:\s.*)?$/);
+  if (slashOrDash) {
+    const p1 = Number(slashOrDash[1]);
+    const p2 = Number(slashOrDash[2]);
+    const p3 = Number(slashOrDash[3]);
+    let year: number;
+    let month: number;
+    let day: number;
+
+    if (slashOrDash[1].length === 4) {
+      // YYYY-MM-DD or YYYY/MM/DD
+      year = p1;
+      month = p2;
+      day = p3;
+    } else if (slashOrDash[3].length === 4) {
+      year = p3;
+      if (p1 > 12 && p2 <= 12) {
+        // DD/MM/YYYY
+        day = p1;
+        month = p2;
+      } else if (p2 > 12 && p1 <= 12) {
+        // MM/DD/YYYY
+        month = p1;
+        day = p2;
+      } else {
+        // Ambiguous (both <= 12): treat as DD/MM/YYYY if valid
+        day = p1;
+        month = p2;
+      }
+    } else {
+      year = p3 < 50 ? 2000 + p3 : 1900 + p3;
+      day = p1 > 12 ? p1 : p2;
+      month = p1 > 12 ? p2 : p1;
+    }
+
+    if (
+      year >= 1900 &&
+      year <= 2100 &&
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= 31
+    ) {
+      const candidate = new Date(Date.UTC(year, month - 1, day));
+      if (
+        candidate.getUTCFullYear() === year &&
+        candidate.getUTCMonth() === month - 1 &&
+        candidate.getUTCDate() === day
+      ) {
+        return candidate;
+      }
+    }
+  }
+
   const timestamp = Date.parse(raw);
   if (Number.isNaN(timestamp)) return null;
   const date = new Date(timestamp);

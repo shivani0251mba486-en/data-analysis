@@ -32,6 +32,18 @@ export default function App() {
 
   const quickFileInputRef = useRef<HTMLInputElement>(null);
 
+  const parseApiJson = async <T,>(res: Response): Promise<T> => {
+    const rawText = await res.text();
+    try {
+      return JSON.parse(rawText) as T;
+    } catch {
+      const preview = rawText.slice(0, 140).trim();
+      throw new Error(
+        `API returned HTTP ${res.status} (non-JSON response${preview ? `: "${preview}"` : ""}). Ensure the backend API routes (/api/*) and GEMINI_API_KEY are active.`
+      );
+    }
+  };
+
   const runGeminiAnalysis = useCallback(
     async (targetProfile: DatasetProfile, goalText: string) => {
       setIsAnalyzing(true);
@@ -45,10 +57,10 @@ export default function App() {
             customGoal: goalText.trim() || undefined,
           }),
         });
-        const data = (await res.json()) as {
+        const data = await parseApiJson<{
           report?: GeminiAnalyticsReport;
           error?: string;
-        };
+        }>(res);
         if (!res.ok || !data.report) {
           throw new Error(
             data.error || `Server returned status ${res.status}.`
@@ -164,7 +176,7 @@ export default function App() {
           history: followUpMessages,
         }),
       });
-      const data = (await res.json()) as { answer?: string; error?: string };
+      const data = await parseApiJson<{ answer?: string; error?: string }>(res);
       if (!res.ok || !data.answer) {
         throw new Error(data.error || `Server returned status ${res.status}.`);
       }
